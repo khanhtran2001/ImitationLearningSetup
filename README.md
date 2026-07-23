@@ -64,9 +64,22 @@ This section covers physical setup — do this **before** installing any softwar
 - The target box is placed at a fixed position: **(x: 30, y: 35)** relative to the workspace origin.
 - All environment parameters (lighting, camera position, box position, table surface) are kept **unchanged** throughout data collection — only the object's position within its assigned grid region changes.
 
-**[PICTURE NEEDED — "Fig 1. Workspace Setup" from your progress report]:** the top-down grid diagram showing the 14×21 cm rectangle divided into 24 numbered cells (1-24, arranged 4 rows × 6 columns). Insert that figure here.
+<table>
+  <tr>
+    <td align="center">
+      <img src="images/Fig01_WorkspaceSetup.png" alt="Fig 1. Workspace Setup" width="360">
+      <br>
+      <sub><strong>Fig 1.</strong> Workspace setup</sub>
+    </td>
+    <td align="center">
+      <img src="images/Fig02_Real_Setup.png" alt="Fig 2. Real Setup" width="360">
+      <br>
+      <sub><strong>Fig 2.</strong> Real setup</sub>
+    </td>
+  </tr>
+</table>
 
-**[PICTURE NEEDED — "Fig 2/3. Real Setup" from your progress report]:** the photos showing the physical measurement process — ruler/measuring stick used to mark grid boundaries on the table, and the camera mounting height being measured (~65 cm above the workspace). Insert those photos here so a new student can replicate the physical layout, not just the numbers.
+The first figure shows the 14×21 cm workspace divided into 24 numbered cells. The second figure shows the physical measurement process, including the grid boundaries and the camera mounting height of about 65 cm above the workspace.
 
 ### 3.2 Camera placement
 
@@ -86,8 +99,13 @@ Regions are numbered 1-24, arranged in a 4×6 layout (see Fig 1). For this proje
 
 These three datasets were merged into a single 48-episode dataset before training (see Section 6.4).
 
-> **⚠️ Required before publishing — front/rear region definition:**
-> Sections 8.3-8.4 repeatedly refer to "front" and "rear" grid regions, since that's where ACT's failures concentrated. This must be defined unambiguously here, e.g.: _"Rows 1-2 (regions 1-12) = front, closer to the arm base; rows 3-4 (regions 13-24) = rear, farther from the base."_ **[TODO: confirm the actual row-to-distance mapping against your physical setup and replace this placeholder — a reader who wasn't in the room cannot infer this from a numbered grid alone.]**
+> **⚠️ Definition**
+
+"Rows 1-2 (regions 1,2,7,8,13,14,19,20) = Left"
+
+"Rows 3-4 (region 3,4,9,10,15,16,21,22) = Mid"
+
+"Rows 5-6 (region 5,6,11,12,17,18,23,24) = Right"
 
 ---
 
@@ -131,8 +149,6 @@ sudo apt-get install cmake build-essential python3-dev pkg-config libavformat-de
 ---
 
 ## 5. Robot and Camera Configuration
-
-**[TODO: confirm these match your current physical setup before publishing]**
 
 | Component                     | Setting                         |
 | ----------------------------- | ------------------------------- |
@@ -187,8 +203,8 @@ lerobot-teleoperate \
 | Camera inputs            | 2 (env + wrist)       |
 | Frame size               | 640×480 px            |
 | Sample rate              | 30 fps                |
-| Episode duration         | **[TODO]** seconds    |
-| Total collection time    | **[TODO]**            |
+| Episode duration         | **60** seconds        |
+| Total collection time    | **~ 30m - 1h**        |
 
 ### 6.2 Recording command
 
@@ -220,7 +236,23 @@ Repeat with a different `--dataset.repo_id` (e.g. `so_arm101_record_mid`, `so_ar
 - **← (Left Arrow):** cancel and re-record current episode
 - **Esc:** stop session, encode videos, upload dataset
 
-**[PICTURE NEEDED — "Fig 5. Real Footage from Dataset Collected"]:** the top-down and wrist camera stills showing the cube and gripper clearly visible during a pick — insert here to show what a good frame looks like.
+<p align="center">
+  <img src="images/Fig03_Real_Footage.png" alt="Fig 5. Real Footage from Dataset Collected" width="640">
+  <br>
+  <sub><strong>Fig 5.</strong> Real footage from the dataset collected</sub>
+</p>
+
+This frame shows the cube and gripper clearly visible during a pick, which is the kind of visibility you want in the recorded dataset.
+
+<p align="center">
+  <video controls width="640">
+    <source src="videos/Real_Cam_Footage.webm" type="video/webm">
+  </video>
+  <br>
+  <sub><strong>Video.</strong> Real camera footage from the dataset</sub>
+</p>
+
+The video shows the dataset footage in motion, which is useful for checking camera stability, object visibility, and grasp timing.
 
 ### 6.3 Precautions and lessons learned
 
@@ -238,8 +270,6 @@ lerobot-edit-dataset \
 ```
 
 Note: `--repo_id` here is the **destination** (merged) dataset name; the three source datasets go inside `--operation.repo_ids` as a quoted list.
-
-**[PICTURE NEEDED — "Fig 3. Dataset Collected"]:** the LeRobot dataset visualizer screenshot showing both camera feeds, the language instruction ("Pick object and place it in box"), and the joint-position/action plots. Useful for confirming the merged dataset looks correct before training.
 
 ### 6.5 Visualizing and replaying
 
@@ -276,15 +306,20 @@ lerobot-train \
   --policy.repo_id=${HF_USER}/act_so_arm101_policy
 ```
 
-| Field                 | Value                                                                                                                      |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| GPU used              | RTX 6000 Blackwell                                                                                                         |
-| Training time         | ~1.3 hours                                                                                                                 |
-| Training steps        | 100,000 (10 checkpoints saved along the way)                                                                               |
-| Batch size            | 8                                                                                                                          |
-| Other hyperparameters | **[TODO: fill in learning rate / schedule from `train_config.json` if you want full parity with the SmolVLA table below]** |
+| Field          | Value                                        |
+| -------------- | -------------------------------------------- |
+| GPU used       | RTX 6000 Blackwell                           |
+| Training time  | ~1.3 hours                                   |
+| Training steps | 100,000 (10 checkpoints saved along the way) |
+| Batch size     | 8                                            |
 
-**[PICTURE NEEDED — "Fig 5. Training Pipeline" (ACT)]:** the `train/loss` and `train/l1_loss` curves from Weights & Biases, showing loss dropping sharply then plateauing near-zero by ~20k steps.
+<p align="center">
+  <img src="images/Fig04_Training_Loss_ACT.png" alt="Fig 5. Training Pipeline (ACT)" width="520">
+  <br>
+  <sub><strong>Fig 5.</strong> ACT training loss curves</sub>
+</p>
+
+This plot shows the `train/loss` and `train/l1_loss` curves from Weights & Biases, with loss dropping sharply and then plateauing near zero by around 20k steps.
 
 > **Note on training steps:** this project found that success rate did **not** keep improving with more training — see Section 8.2. It's worth training and saving multiple checkpoints (e.g. 30k / 50k / 100k) rather than only the final one, so you can evaluate whether more training is actually helping.
 
@@ -304,19 +339,25 @@ lerobot-train \
   --policy.repo_id=${HF_USER}/smolvla_so_arm101_policy
 ```
 
-| Field           | Value                                                 |
-| --------------- | ----------------------------------------------------- |
-| Model           | SmolVLA, fine-tuned from `lerobot/smolvla_base`       |
-| Training method | Imitation learning (behavior cloning)                 |
-| GPU used        | **[TODO: confirm — same RTX 6000 Blackwell as ACT?]** |
-| Training time   | ~1 hour                                               |
-| Training steps  | 50,000                                                |
-| Batch size      | 8                                                     |
-| Optimizer       | AdamW, learning rate 1e-4                             |
-| LR schedule     | 1,000-step warmup + cosine decay                      |
-| Output          | Fine-tuned policy for the SO-ARM101                   |
+| Field           | Value                                           |
+| --------------- | ----------------------------------------------- |
+| Model           | SmolVLA, fine-tuned from `lerobot/smolvla_base` |
+| Training method | Imitation learning (behavior cloning)           |
+| GPU used        | RTX 6000 Blackwell Pro                          |
+| Training time   | ~1 hour                                         |
+| Training steps  | 50,000                                          |
+| Batch size      | 8                                               |
+| Optimizer       | AdamW, learning rate 1e-4                       |
+| LR schedule     | 1,000-step warmup + cosine decay                |
+| Output          | Fine-tuned policy for the SO-ARM101             |
 
-**[PICTURE NEEDED — "Fig 4. Training Loss" (SmolVLA)]:** the `train/loss` curve from Weights & Biases, showing a noisier descent than ACT's, stabilizing around 0.03-0.05 after ~15k steps.
+<p align="center">
+  <img src="images/Fig05_Training_Loss_SmolVLA.png" alt="Fig 4. Training Loss (SmolVLA)" width="520">
+  <br>
+  <sub><strong>Fig 4.</strong> SmolVLA training loss curve</sub>
+</p>
+
+This plot shows the `train/loss` curve from Weights & Biases, with a noisier descent than ACT's and stabilization around 0.03-0.05 after about 15k steps.
 
 If your local GPU is not powerful enough, both `lerobot-train` runs can be adapted to run on Google Colab — see the [LeRobot notebooks](https://huggingface.co/docs/lerobot/en/notebooks#training-act).
 
@@ -356,7 +397,13 @@ Each policy checkpoint was tested under three spatial conditions:
 | 2. Inside only | Object placed inside the 24-region workspace, but at a position not present in the dataset |
 | 3. Outside     | Object placed outside the defined workspace grid entirely                                  |
 
-**[PICTURE NEEDED — "Fig 6. Evaluation Method"]:** the three small grid diagrams showing a blue square (condition 1, inside a grid cell), a green square (condition 2, inside the big grid), and a red square (condition 3, outside the big grid).
+<p align="center">
+  <img src="images/Fig06_ACT_Evaluation.png" alt="Fig 6. Evaluation Method" width="700">
+  <br>
+  <sub><strong>Fig 6.</strong> Evaluation method</sub>
+</p>
+
+This diagram shows the three evaluation conditions: a blue square inside a training cell, a green square inside the workspace but outside the training set, and a red square outside the workspace.
 
 ### 8.3 ACT: effect of training steps
 
