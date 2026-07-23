@@ -245,12 +245,14 @@ Repeat with a different `--dataset.repo_id` (e.g. `so_arm101_record_mid`, `so_ar
 This frame shows the cube and gripper clearly visible during a pick, which is the kind of visibility you want in the recorded dataset.
 
 <p align="center">
-  <a href="videos/Real_Cam_Footage.webm"><strong>Watch the real camera footage</strong></a>
+  <a href="videos/Real_Cam_Footage.webm">
+    <img src="images/Fig03_Real_Footage.png" alt="Click to watch the real camera footage" width="640">
+  </a>
   <br>
-  <sub>Real camera footage from the dataset</sub>
+  <sub><strong>Video.</strong> Click the image to open the real camera footage</sub>
 </p>
 
-The footage is linked here because GitHub README previews do not reliably render embedded local video players.
+GitHub README previews render the thumbnail image, while the click opens the `.webm` footage.
 
 ### 6.3 Precautions and lessons learned
 
