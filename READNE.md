@@ -6,7 +6,6 @@ This guide explains how to collect demonstrations, train ACT and SmolVLA, and ev
 
 | Item     | Details                                                                                |
 | -------- | -------------------------------------------------------------------------------------- |
-| **Lab**  | Mineno Laboratory, Graduate School of Informatics, Shizuoka University                 |
 | **Task** | Pick-and-place with the SO-ARM101 robotic arm using ACT and SmolVLA policies (LeRobot) |
 
 ---
@@ -22,7 +21,7 @@ This guide walks through the full pipeline for training a robot to autonomously 
 5. Evaluate both policies and compare their success rate, generalization to unseen positions, and behavior
 6. Investigate how dataset conditions (spatial coverage, training steps) affect performance
 
-The goal is not just to get a working policy, but to understand _why_ one approach outperforms another under different conditions.
+The goal is to get a working policy and understand _how_ and _why_ one approach outperforms another under different conditions.
 
 ---
 
@@ -42,11 +41,9 @@ The goal is not just to get a working policy, but to understand _why_ one approa
 
 ## 3. Experiment Environment Preparation
 
-This section covers physical setup — do this **before** installing any software, since camera placement and workspace geometry are what actually define your dataset.
-
 ### 3.1 Workspace layout
 
-- The workspace is a flat rectangular area, **14 cm × 21 cm**, positioned within the arm's reachable range.
+- The workspace: flat rectangular area, **14 cm × 21 cm**, positioned within the arm's reachable range.
 - The workspace is divided into a **4×6 grid of 24 regions**, each region **3.5 cm × 3.5 cm**.
 - The target box is placed at a fixed position: **(x: 30, y: 35)** relative to the workspace origin.
 - All environment parameters (lighting, camera position, box position, table surface) are kept **unchanged** throughout data collection — only the object's position within its assigned grid region changes.
@@ -66,13 +63,11 @@ This section covers physical setup — do this **before** installing any softwar
   </tr>
 </table>
 
-The first figure shows the 14×21 cm workspace divided into 24 numbered cells. The second figure shows the physical measurement process, including the grid boundaries and the camera mounting height of about 65 cm above the workspace.
-
 ### 3.2 Camera placement
 
 - **Top/environment camera:** mounted directly above the workspace at approximately **65 cm** height, aimed straight down at the grid.
 - **Wrist camera:** mounted on the gripper, moves with the arm.
-- Before recording anything, confirm the object is clearly visible in **both** camera views at every one of the 24 grid regions. Rule of thumb: if you personally can't tell where the object is just from the camera image, the policy won't be able to either.
+- Before recording anything, confirm the object is clearly visible in **both** camera views at every one of the 24 grid regions. Rule of thumb: if you can't tell where the object is just from the camera image, the policy won't be able to either.
 
 ### 3.3 Region convention
 
@@ -128,6 +123,8 @@ sudo apt-get install cmake build-essential python3-dev pkg-config libavformat-de
 ---
 
 ## 5. Robot and Camera Configuration
+
+Here is the example of some config variables:
 
 | Component                     | Setting                         |
 | ----------------------------- | ------------------------------- |
@@ -225,14 +222,14 @@ This frame shows the cube and gripper clearly visible during a pick, which is th
 
 ### 6.3 Precautions and lessons learned
 
-For a simple pick-and-place task like this, lighting was not found to be a major issue, as long as the arm, the object, and the target location are all clearly identifiable in the frame.
+For a simple pick-and-place task, lighting was not found to be a major issue, as long as the arm, the object, and the target location are all clearly identifiable in the frame.
 
 Camera sync drift during data collection can be reduced by turning off `--display_data` during recording.
 
 Camera placement notes:
 
-- The top-down environment camera should be mounted flat, not tilted — an inclined angle introduces perception issues. This also matches how most of SmolVLA's pretraining data was collected (top-down view), so keeping this convention helps transfer to the pretrained model.
-- The wrist/gripper camera's field of view should be sized so both the gripper and the object stay clearly visible through the full grasp motion, including the moment the gripper opens and closes — not just at rest. When designing or 3D-printing a camera mount, test specifically under that condition.
+- The top-down environment camera should be mounted flat, not tilted — an inclined angle introduces perception issues. Moreover, the top down view also matches how most of SmolVLA's pretraining data was collected, so keeping this convention helps transfer to the pretrained model.
+- The wrist/gripper camera's field of view should be placed so both the gripper and the object stay clearly visible through the full grasp motion, including the moment the gripper opens and closes. When designing or 3D-printing a camera mount, test specifically under that condition.
 
 **Improvement noted in this project:** ensure the object and gripper are clearly visible throughout the pick-and-update process — an earlier recording attempt had visibility issues that were corrected in the current dataset.
 
@@ -299,7 +296,7 @@ lerobot-train \
 
 This plot shows the `train/loss` and `train/l1_loss` curves from Weights & Biases, with loss dropping sharply and then plateauing near zero by around 20k steps.
 
-> **Note on training steps:** this project found that success rate did **not** keep improving with more training — see Section 8.2. It's worth training and saving multiple checkpoints (e.g. 30k / 50k / 100k) rather than only the final one, so you can evaluate whether more training is actually helping.
+> **Note:** this project found that success rate did **not** keep improving with more training — see Section 8.2. It's worth training and saving multiple checkpoints (e.g. 30k / 50k / 100k) rather than only the final one, so you can evaluate whether more training is actually helping.
 
 ### 7.2 SmolVLA policy
 
@@ -381,8 +378,6 @@ Each policy checkpoint was tested under three spatial conditions:
   <sub><strong>Fig 6.</strong> Evaluation method</sub>
 </p>
 
-This diagram shows the three evaluation conditions: a blue square inside a training cell, a green square inside the workspace but outside the training set, and a red square outside the workspace.
-
 ### 8.3 ACT: effect of training steps
 
 ACT was evaluated at three checkpoints — 30k, 50k, and 100k steps — across all 24 regions (condition 1).
@@ -398,8 +393,6 @@ ACT was evaluated at three checkpoints — 30k, 50k, and 100k steps — across a
   <br>
   <sub><strong>Fig 7.</strong> ACT checkpoint grid maps</sub>
 </p>
-
-This figure compares the 30k, 50k, and 100k checkpoints side by side to show how coverage changes with more training.
 
 **Overall ACT success rate across the 24-region grid:** approximately 30-70%, depending on checkpoint and region.
 
@@ -456,11 +449,11 @@ The spec for this deliverable also calls for varying the dataset's _construction
 
 ## 10. Discussion
 
-- **Best-performing policy and why:** SmolVLA generalized more consistently across the grid, including rear regions where ACT mostly failed. The likely explanation is that SmolVLA's vision-language backbone is pretrained on a large external dataset of manipulation demonstrations, so the 48-episode dataset only has to adapt an already-competent visuomotor prior rather than build one from scratch. See Section 8.4 for the observed behavioral difference (ACT commits to a grasp ballistically; SmolVLA pauses and corrects its pose before grasping).
+- **Best-performing policy and why:** SmolVLA generalized more consistently across the grid, including rear regions where ACT mostly failed. The likely explanation is that SmolVLA's vision-language backbone is pretrained on a large external dataset of manipulation demonstrations, so the 48-episode dataset only has to adapt an already-competent visuomotor prior rather than build one from scratch.
 - **Most important dataset characteristic found:** spatial coverage of the training positions matters more than additional training steps — 48 episodes across 24 regions were not sufficient for ACT to learn a precise, generalizable object-location representation, and training ACT longer worsened rather than improved this (Section 8.3).
 - **Observed failure modes:** ACT showed a center-bias / regression-to-mean pattern (defaulting toward the middle of the workspace when uncertain) and failed entirely to localize objects placed outside the training workspace. SmolVLA's failures, where they occurred, were concentrated in rear cells but were less frequent and did not show the same center bias.
-- **Open problem:** Neither policy corrects itself _during_ execution in a designed way — both commit to a predicted action chunk and execute it before re-observing. SmolVLA's pause-and-adjust behavior near the grasp point looks like a step toward self-correction, but it appears to be an emergent side effect of pretraining rather than an explicit mechanism. Future work: can this kind of correction (detecting misalignment and adjusting before committing) be built as an explicit mechanism available even to smaller, from-scratch policies like ACT, without requiring more data or large-scale pretraining?
-- **Future improvements:** More demonstrations with better spatial coverage (especially rear/edge regions), explicit closed-loop correction during execution, a precise, identical grasp-success criterion (in addition to the reach-only criterion used in Section 8.1) to separate localization failures from grasp-execution failures, and the still-outstanding episode-count and camera-placement/sync experiments noted in Section 9.
+- **Open problem:** Neither policy corrects itself _during_ execution in a designed way — both commit to a predicted action chunk and execute it before re-observing. SmolVLA's pause-and-adjust behavior near the grasp point looks like a step toward self-correction, but it appears to be an emergent side effect of pretraining rather than an explicit mechanism.
+- **Future improvements:** More demonstrations with better spatial coverage (especially rear/edge regions), explicit closed-loop correction during execution, a precise, identical grasp-success criterion to separate localization failures from grasp-execution failures.
 
 ---
 
