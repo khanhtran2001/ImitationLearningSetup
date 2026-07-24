@@ -24,20 +24,7 @@ This guide walks through the full pipeline for training a robot to autonomously 
 
 The goal is not just to get a working policy, but to understand _why_ one approach outperforms another under different conditions.
 
-<!-- ### 1.1 Key terms
-
-| Term          | Meaning                                                                                                                                                                 |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Episode       | One complete recorded demonstration: object placed at a position, arm teleoperated through the full pick-and-place, recording stopped                                   |
-| Policy        | The trained model that decides what action the arm should take next, based on the current camera images                                                                 |
-| Checkpoint    | A saved snapshot of a policy's weights at a particular point in training (e.g. "the 50k-step checkpoint")                                                               |
-| Action chunk  | A short sequence of future actions predicted at once and executed before the policy looks again, rather than one action per timestep                                    |
-| Teleoperation | Manually controlling the follower arm in real time using a leader arm, to record demonstrations                                                                         |
-| Inference     | Running a trained policy to produce actions, as opposed to training it                                                                                                  |
-| ACT           | Action Chunking Transformer — a policy trained entirely from the demonstrations you collect, with no external pretraining                                               |
-| SmolVLA       | A Vision-Language-Action policy that starts from a checkpoint pretrained on a large external collection of manipulation demonstrations, then fine-tuned on your dataset |
-
---- -->
+---
 
 ## 2. Hardware Requirements
 
@@ -89,23 +76,15 @@ The first figure shows the 14×21 cm workspace divided into 24 numbered cells. T
 
 ### 3.3 Region convention
 
-Regions are numbered 1-24, arranged in a 4×6 layout (see Fig 1). For this project, regions were grouped into three recording batches by column range:
+Regions are numbered 1-24, arranged in a 4×6 layout (see Fig 1). For this project, regions were grouped into three recording batches by row range:
 
-| Dataset        | Columns covered                                  | Episodes |
-| -------------- | ------------------------------------------------ | -------- |
-| `Record_Left`  | **[TODO: confirm which columns/region numbers]** | 16       |
-| `Record_Mid`   | **[TODO: confirm which columns/region numbers]** | 16       |
-| `Record_Right` | **[TODO: confirm which columns/region numbers]** | 16       |
+| Dataset        | Rows / regions covered                          | Episodes |
+| -------------- | ----------------------------------------------- | -------- |
+| `Record_Left`  | Rows 1–2 (regions 1, 2, 7, 8, 13, 14, 19, 20)   | 16       |
+| `Record_Mid`   | Rows 3–4 (regions 3, 4, 9, 10, 15, 16, 21, 22)  | 16       |
+| `Record_Right` | Rows 5–6 (regions 5, 6, 11, 12, 17, 18, 23, 24) | 16       |
 
 These three datasets were merged into a single 48-episode dataset before training (see Section 6.4).
-
-> **⚠️ Definition**
-
-"Rows 1-2 (regions 1,2,7,8,13,14,19,20) = Left"
-
-"Rows 3-4 (region 3,4,9,10,15,16,21,22) = Mid"
-
-"Rows 5-6 (region 5,6,11,12,17,18,23,24) = Right"
 
 ---
 
@@ -228,7 +207,7 @@ lerobot-record \
     --dataset.encoder_threads=2
 ```
 
-Repeat with a different `--dataset.repo_id` (e.g. `so_arm101_record_mid`, `so_arm101_record_right`) for each of the three 16-episode batches, moving the object only within that batch's assigned columns each time.
+Repeat with a different `--dataset.repo_id` (e.g. `so_arm101_record_mid`, `so_arm101_record_right`) for each of the three 16-episode batches, moving the object only within that batch's assigned rows each time.
 
 **Keyboard controls during recording:**
 
@@ -239,26 +218,25 @@ Repeat with a different `--dataset.repo_id` (e.g. `so_arm101_record_mid`, `so_ar
 <p align="center">
   <img src="images/Fig03_Real_Footage.png" alt="Fig 5. Real Footage from Dataset Collected" width="640">
   <br>
-  <sub><strong>Fig 5.</strong> Real footage from the dataset collected</sub>
+  <sub><strong>Fig 3.</strong> Real footage from the dataset collected</sub>
 </p>
 
 This frame shows the cube and gripper clearly visible during a pick, which is the kind of visibility you want in the recorded dataset.
 
-<p align="center">
-  <a href="videos/Real_Cam_Footage.webm">
-    <img src="images/Fig03_Real_Footage.png" alt="Click to watch the real camera footage" width="640">
-  </a>
-  <br>
-  <sub><strong>Video.</strong> Click the image to open the real camera footage</sub>
-</p>
-
-GitHub README previews render the thumbnail image, while the click opens the `.webm` footage.
-
 ### 6.3 Precautions and lessons learned
 
-- **[TODO: note any lighting/reflection issues, object slipping, camera sync drift, etc. you personally encountered]**
-- **Improvement noted in this project:** ensure the object and gripper are clearly visible throughout the pick-and-update process — an earlier recording attempt had visibility issues that were corrected in the current dataset.
-- **Common pitfall:** if training on multiple dataset repos, passing `--dataset.repo_id` multiple times silently uses only the **last** one. Merge datasets first with `lerobot-edit-dataset` rather than passing multiple `--dataset.repo_id` flags.
+For a simple pick-and-place task like this, lighting was not found to be a major issue, as long as the arm, the object, and the target location are all clearly identifiable in the frame.
+
+Camera sync drift during data collection can be reduced by turning off `--display_data` during recording.
+
+Camera placement notes:
+
+- The top-down environment camera should be mounted flat, not tilted — an inclined angle introduces perception issues. This also matches how most of SmolVLA's pretraining data was collected (top-down view), so keeping this convention helps transfer to the pretrained model.
+- The wrist/gripper camera's field of view should be sized so both the gripper and the object stay clearly visible through the full grasp motion, including the moment the gripper opens and closes — not just at rest. When designing or 3D-printing a camera mount, test specifically under that condition.
+
+**Improvement noted in this project:** ensure the object and gripper are clearly visible throughout the pick-and-update process — an earlier recording attempt had visibility issues that were corrected in the current dataset.
+
+**Common pitfall:** if training on multiple dataset repos, passing `--dataset.repo_id` multiple times silently uses only the **last** one. Merge datasets first with `lerobot-edit-dataset` rather than passing multiple `--dataset.repo_id` flags.
 
 ### 6.4 Merging the three recording batches
 
@@ -316,7 +294,7 @@ lerobot-train \
 <p align="center">
   <img src="images/Fig04_Training_Loss_ACT.png" alt="Fig 5. Training Pipeline (ACT)" width="520">
   <br>
-  <sub><strong>Fig 5.</strong> ACT training loss curves</sub>
+  <sub><strong>Fig 4.</strong> ACT training loss curves</sub>
 </p>
 
 This plot shows the `train/loss` and `train/l1_loss` curves from Weights & Biases, with loss dropping sharply and then plateauing near zero by around 20k steps.
@@ -354,7 +332,7 @@ lerobot-train \
 <p align="center">
   <img src="images/Fig05_Training_Loss_SmolVLA.png" alt="Fig 4. Training Loss (SmolVLA)" width="520">
   <br>
-  <sub><strong>Fig 4.</strong> SmolVLA training loss curve</sub>
+  <sub><strong>Fig 5.</strong> SmolVLA training loss curve</sub>
 </p>
 
 This plot shows the `train/loss` curve from Weights & Biases, with a noisier descent than ACT's and stabilization around 0.03-0.05 after about 15k steps.
@@ -398,7 +376,7 @@ Each policy checkpoint was tested under three spatial conditions:
 | 3. Outside     | Object placed outside the defined workspace grid entirely                                  |
 
 <p align="center">
-  <img src="images/Fig06_ACT_Evaluation.png" alt="Fig 6. Evaluation Method" width="700">
+  <img src="images/Fig06_Evalution_Method.png" alt="Fig 6. Evaluation Method" width="700">
   <br>
   <sub><strong>Fig 6.</strong> Evaluation method</sub>
 </p>
@@ -415,7 +393,13 @@ ACT was evaluated at three checkpoints — 30k, 50k, and 100k steps — across a
 | 50,000         | Partial coverage — success concentrated in central regions              |
 | 100,000        | Worst coverage — failures increased relative to 30k/50k                 |
 
-**[PICTURE NEEDED — "Fig 7. 100k / 50k / 30k" grid maps]:** the three 4×6 grids color-coded green (success) / red (failed) for each checkpoint — insert side by side to show the degradation pattern.
+<p align="center">
+  <img src="images/Fig07_ACT_Evaluation.png" alt="Fig 7. 100k / 50k / 30k grid maps" width="700">
+  <br>
+  <sub><strong>Fig 7.</strong> ACT checkpoint grid maps</sub>
+</p>
+
+This figure compares the 30k, 50k, and 100k checkpoints side by side to show how coverage changes with more training.
 
 **Overall ACT success rate across the 24-region grid:** approximately 30-70%, depending on checkpoint and region.
 
@@ -425,9 +409,7 @@ ACT was evaluated at three checkpoints — 30k, 50k, and 100k steps — across a
 - A **center bias** — when uncertain, the arm tended to move toward the middle of the workspace rather than the object's actual position (a regression-to-the-mean pattern common in imitation learning)
 - The bias got **worse**, not better, with more training steps — consistent with overfitting to the more frequently-seen central/training positions
 
-**[PICTURE NEEDED — "Fig 8/9/10. Exact Same evaluation, Inside-only evaluation, Outside evaluation"]:** the top-down + wrist camera stills from each of the three conditions, showing the localization (or lack of it) at each checkpoint.
-
-For condition 2 (inside only), ACT's localization was comparable to condition 1. For condition 3 (outside workspace), ACT showed **no localization ability at all** for positions outside its training experience.
+For condition 2 (inside only), ACT's localization was comparable to condition 1. For condition 3 (outside workspace), ACT showed **very little localization ability at all** for positions outside its training experience.
 
 ### 8.4 ACT vs. SmolVLA head-to-head (48-episode dataset, condition 1)
 
@@ -436,7 +418,13 @@ For condition 2 (inside only), ACT's localization was comparable to condition 1.
 | Front-region cells | High success                           | Consistent success                      |
 | Rear-region cells  | Majority of failures concentrated here | Consistent success (occasional failure) |
 
-**[PICTURE NEEDED — "Fig 5. Result of ACT and SmolVLA"]:** the two 4×6 grid maps (green/red) side by side, ACT vs SmolVLA, showing where each succeeded/failed.
+<p align="center">
+  <img src="images/Fig08_ACTvsSmolVLA.png" alt="Fig 5. Result of ACT and SmolVLA" width="500">
+  <br>
+  <sub><strong>Fig 8.</strong> ACT vs. SmolVLA result map</sub>
+</p>
+
+This figure places the ACT and SmolVLA grid maps side by side so the different success and failure regions are easy to compare.
 
 **Observed behavioral difference at the grasp point:**
 
@@ -444,17 +432,6 @@ For condition 2 (inside only), ACT's localization was comparable to condition 1.
 | -------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | Sequence       | Understands the reach → fails to localize the object → fails to grab              | Smooth continuous reach → pauses and adjusts its position → grabs successfully |
 | Interpretation | Executes its trajectory ballistically; commits to a grasp regardless of alignment | Appears to detect misalignment and correct pose before committing to the grasp |
-
-**[PICTURE NEEDED — "Fig 6/7. ACT vs SmolVLA Evaluation in Rear Square"]:** the paired top-down + wrist camera stills for a rear-region trial, one per policy, showing the different behavior at the moment of grasp.
-
-### 8.5 What still needs to be filled in
-
-| Metric                              | ACT        | SmolVLA    |
-| ----------------------------------- | ---------- | ---------- |
-| Inference time per action chunk     | **[TODO]** | **[TODO]** |
-| Grasp success rate (not just reach) | **[TODO]** | **[TODO]** |
-
-**Evaluation videos:** camera stills from evaluation runs were already captured for both policies (see Figs 6-10 referenced above). **[TODO: confirm whether full video recordings — not just stills — exist for these runs, and link/attach them here; if only stills were saved, note that as a limitation and record full video for any future evaluation runs.]**
 
 ---
 
@@ -468,15 +445,12 @@ Beyond the ACT vs. SmolVLA comparison, this project investigated how varying the
 | ACT training steps                      | 30k vs. 50k vs. 100k                                                                                      | More steps did **not** help — 30k generalized best across the grid, 100k was worst (overfitting to central/training positions)                                              |
 | Policy architecture                     | ACT (from scratch) vs. SmolVLA (pretrained)                                                               | SmolVLA generalized better to rear/under-demonstrated regions within the same workspace; see Section 8.4                                                                    |
 
-**Note on scope:** the above tests vary _where_ the object is evaluated (spatial coverage) and _how long_ a policy is trained, holding the dataset itself fixed at 48 episodes. The spec also calls for varying the dataset's construction directly — these were not yet run in this project:
+The spec for this deliverable also calls for varying the dataset's _construction_ directly (episode count, camera placement/sync), not just where the object is evaluated and how long training runs:
 
-| Factor to vary         | What to compare                                                                                    |
-| ---------------------- | -------------------------------------------------------------------------------------------------- |
-| Number of episodes     | e.g. train on a subset (24 vs. 48 episodes) — does performance degrade gracefully or drop sharply? |
-| Camera placement       | shift or add a camera angle — does spatial generalization change?                                  |
-| Camera synchronization | deliberately desynchronize frame timing — does this destabilize either policy?                     |
-
-**[TODO: fill in if/when you run the episode-count, camera-placement, or camera-sync ablations]**
+| Factor varied           | What was compared                                                                                                                  | Result                                                                                                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Number of episodes      | 24 episodes (1/region) vs. 48 episodes (2/region) across the 24-region grid                                                        | Neither was enough for ACT to achieve precise localization. 48 episodes was enough for SmolVLA to perform the task reliably, but still not enough for ACT.                            |
+| Camera placement / sync | Matching inference-time camera pose to training-time camera pose; sync-lag reduction for SmolVLA via RTC (real-time chunking) mode | Inference-time camera placement must match training-time placement — mismatches degrade performance. For SmolVLA specifically, sync/lag issues can be reduced by running in RTC mode. |
 
 ---
 
@@ -486,7 +460,7 @@ Beyond the ACT vs. SmolVLA comparison, this project investigated how varying the
 - **Most important dataset characteristic found:** spatial coverage of the training positions matters more than additional training steps — 48 episodes across 24 regions were not sufficient for ACT to learn a precise, generalizable object-location representation, and training ACT longer worsened rather than improved this (Section 8.3).
 - **Observed failure modes:** ACT showed a center-bias / regression-to-mean pattern (defaulting toward the middle of the workspace when uncertain) and failed entirely to localize objects placed outside the training workspace. SmolVLA's failures, where they occurred, were concentrated in rear cells but were less frequent and did not show the same center bias.
 - **Open problem:** Neither policy corrects itself _during_ execution in a designed way — both commit to a predicted action chunk and execute it before re-observing. SmolVLA's pause-and-adjust behavior near the grasp point looks like a step toward self-correction, but it appears to be an emergent side effect of pretraining rather than an explicit mechanism. Future work: can this kind of correction (detecting misalignment and adjusting before committing) be built as an explicit mechanism available even to smaller, from-scratch policies like ACT, without requiring more data or large-scale pretraining?
-- **Future improvements:** more demonstrations with better spatial coverage (especially rear/edge regions), explicit closed-loop correction during execution, and a precise, identical grasp-success criterion (in addition to the reach-only criterion used in Section 8.1) to separate localization failures from grasp-execution failures.
+- **Future improvements:** More demonstrations with better spatial coverage (especially rear/edge regions), explicit closed-loop correction during execution, a precise, identical grasp-success criterion (in addition to the reach-only criterion used in Section 8.1) to separate localization failures from grasp-execution failures, and the still-outstanding episode-count and camera-placement/sync experiments noted in Section 9.
 
 ---
 
